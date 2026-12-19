@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OutlOST — لوحة إدارة السيرفر</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root, :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0b0f19;
+      --surface: rgba(17, 24, 39, 0.88);
+      --surface-2: rgba(30, 41, 59, 0.78);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.16);
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    :root[data-theme="light"], body.light-theme {
+      color-scheme: light;
+      --bg: #f1f5f9;
+      --surface: rgba(255, 255, 255, 0.94);
+      --surface-2: rgba(226, 232, 240, 0.78);
+      --text: #0f172a;
+      --muted: #475569;
+      --border: rgba(15, 23, 42, 0.12);
+      --shadow: 0 10px 26px rgba(15,23,42,0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', system-ui, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .sidebar {
+      width: 265px;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      position: fixed;
+      top: 0; bottom: 0; right: 0;
+      z-index: 40;
+      overflow-y: auto;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 8px 18px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .brand img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border); }
+    .brand h2 { font-size: 18px; font-weight: 800; }
+    .brand span { font-size: 12px; color: var(--warning); display: flex; align-items: center; gap: 5px; }
+    .brand span.ok { color: var(--success); }
+    .brand span.err { color: var(--danger); }
+
+    .nav-group { font-size: 11px; color: var(--muted); font-weight: 700; margin: 12px 10px 6px; }
+    .nav-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent;
+      background: transparent; color: var(--text); cursor: pointer; font-size: 14px; font-weight: 600;
+      margin-bottom: 4px; transition: 0.2s;
+    }
+    .nav-btn:hover { background: var(--surface-2); }
+    .nav-btn.active { background: rgba(59,130,246,0.16); border-color: rgba(59,130,246,0.4); color: var(--accent); }
+    .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+
+    .main { margin-right: 265px; flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+    .header {
+      height: 68px; background: var(--surface); border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(14px); display: flex; align-items: center; justify-content: space-between;
+      padding: 0 22px; position: sticky; top: 0; z-index: 30; gap: 14px;
+    }
+    .search-box { flex: 1; max-width: 420px; }
+    .search-box input {
+      width: 100%; padding: 9px 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text); outline: none;
+    }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .status-pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: rgba(245,158,11,0.15); color: var(--warning); border: 1px solid rgba(245,158,11,0.3);
+    }
+    .status-pill.ok { background: rgba(34,197,94,0.15); color: var(--success); border-color: rgba(34,197,94,0.3); }
+    .status-pill.err { background: rgba(239,68,68,0.15); color: var(--danger); border-color: rgba(239,68,68,0.3); }
+
+    .content { padding: 22px; max-width: 1280px; width: 100%; margin: 0 auto; }
+    .section { display: none; }
+    .section.active { display: block; animation: fade .2s ease; }
+    @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .section-head { margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .section-head h1 { font-size: 22px; font-weight: 800; }
+    .section-head p { font-size: 13px; color: var(--muted); }
+
+    .grid { display: grid; gap: 16px; }
+    .grid-4 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px; box-shadow: var(--shadow); backdrop-filter: blur(12px); margin-bottom: 16px;
+    }
+    .stat-label { font-size: 13px; color: var(--muted); }
+    .stat-val { font-size: 28px; font-weight: 800; margin-top: 6px; }
+
+    .btn {
+      padding: 9px 15px; border-radius: 10px; border: 1px solid transparent;
+      font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s;
+      display: inline-flex; align-items: center; gap: 6px; color: #fff; background: var(--accent);
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .btn-ghost:hover { border-color: var(--accent); }
+    .btn-danger { background: var(--danger); }
+    .btn-success { background: var(--success); }
+    .btn-warning { background: var(--warning); color: #111; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 9px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 13px; outline: none;
+    }
+    .field textarea { min-height: 78px; resize: vertical; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: 10px; background: var(--surface-2);
+      border: 1px solid var(--border); margin-bottom: 10px; font-size: 13px; font-weight: 600;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 11px 12px; text-align: right; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 700; font-size: 12px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); margin: 2px;
+    }
+    .user-cell { display: flex; align-items: center; gap: 10px; }
+    .user-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+    .role-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-left: 8px; vertical-align: middle; }
+
+    .discord-preview {
+      direction: ltr; text-align: left; background: #313338; color: #dbdee1;
+      border-radius: 12px; padding: 16px; font-family: system-ui, 'Cairo', sans-serif;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .dc-msg-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .dc-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+    .dc-bot-tag { background: #5865f2; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 6px; }
+    .dc-mention { background: rgba(88,101,242,0.3); color: #c9cdfb; padding: 1px 6px; border-radius: 4px; font-weight: 600; font-size: 13px; }
+    .dc-embed { background: #2b2d31; border-left: 4px solid #3b82f6; border-radius: 6px; padding: 14px; margin-top: 8px; max-width: 520px; }
+    .dc-embed-flex { display: flex; justify-content: space-between; gap: 12px; }
+    .dc-thumb { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+    .dc-banner { width: 100%; border-radius: 8px; margin-top: 12px; max-height: 190px; object-fit: cover; }
+    .dc-react-btn {
+      display: inline-flex; align-items: center; gap: 6px; background: #2b2d31;
+      border: 1px solid #3f4147; color: #dbdee1; padding: 4px 10px; border-radius: 8px;
+      cursor: pointer; font-weight: 700; margin-top: 8px; margin-right: 6px;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.68);
+      display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; width: 100%; max-width: 480px; box-shadow: var(--shadow); backdrop-filter: blur(18px);
+    }
+    .toast {
+      position: fixed; bottom: 20px; left: 20px; z-index: 200;
+      background: #0f172a; color: #fff; padding: 12px 16px; border-radius: 12px;
+      border: 1px solid rgba(59,130,246,0.5); font-size: 13px; font-weight: 700; display: none; box-shadow: var(--shadow);
+    }
+    .toast.show { display: block; }
+    .banner-hero { width: 100%; height: 150px; border-radius: 16px; object-fit: cover; border: 1px solid var(--border); margin-bottom: 16px; }
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(100%); transition: 0.25s; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-right: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <img src="https://cdn.discordapp.com/icons/1072516020566249482/a_6d5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f.png" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'" alt="OutlOST">
+      <div>
+        <h2 id="brandTitle">OutlOST</h2>
+        <span id="sidebarStatus">● بانتظار الربط</span>
+      </div>
+    </div>
+
+    <div class="nav-group">الإدارة الأساسية</div>
+    <button class="nav-btn active" data-tab="dashboard">📊 لوحة القيادة</button>
+    <button class="nav-btn" data-tab="members">👥 الأعضاء والعقوبات <span class="badge" id="bdgMembers">0</span></button>
+    <button class="nav-btn" data-tab="bans">🔨 المحظورين <span class="badge" id="bdgBans">0</span></button>
+    <button class="nav-btn" data-tab="roles">🏷️ إدارة الرتب <span class="badge" id="bdgRoles">0</span></button>
+    <button class="nav-btn" data-tab="tickets">🎫 التذاكر والبلاغات <span class="badge" id="bdgTickets">0</span></button>
+
+    <div class="nav-group">أنظمة السيرفر</div>
+    <button class="nav-btn" data-tab="welcome">👋 الترحيب (Welcome)</button>
+    <button class="nav-btn" data-tab="applications">📝 التقديم على الإدارة <span class="badge" id="bdgApps">0</span></button>
+    <button class="nav-btn" data-tab="suggestions">💡 الاقتراحات <span class="badge" id="bdgSugs">0</span></button>
+    <button class="nav-btn" data-tab="alerts">📡 تنبيهات Kick & TikTok <span class="badge" id="bdgAlerts">0</span></button>
+
+    <div class="nav-group">الأدوات والضبط</div>
+    <button class="nav-btn" data-tab="logs">📜 سجل النشاطات</button>
+    <button class="nav-btn" data-tab="settings">⚙️ الإعدادات والربط</button>
+    <button class="btn btn-ghost" style="margin-top:auto; width:100%; justify-content:center;" onclick="lockDashboard()">🔒 قفل اللوحة (PIN)</button>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <!-- Clean Header: NO theme toggle here -->
+    <header class="header">
+      <div class="search-box">
+        <input type="text" id="globalSearch" placeholder="🔍 بحث سريع عن عضو أو ID..." oninput="renderMembers()" />
+      </div>
+      <div class="header-actions">
+        <div class="status-pill" id="headerPing">● Offline</div>
+        <button class="btn btn-ghost btn-sm" onclick="testAndConnectOutlOST()">🔄 مزامنة</button>
+        <button class="btn" onclick="openAnnounceModal()">+ إعلان سريع</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- 1. Dashboard -->
+      <section class="section active" id="sec-dashboard">
+        <img class="banner-hero" src="https://cdn.discordapp.com/banners/1072516020566249482/0b00d7d0218ba526328ffd6ebb033bb0.webp?size=512" onerror="this.src='https://via.placeholder.com/1200x260/0f172a/3b82f6?text=OutlOST+Server'" alt="OutlOST Banner">
+        <div class="section-head">
+          <div>
+            <h1>لوحة القيادة — OutlOST</h1>
+            <p>مربوطة مع <code>server.js</code> عبر <code>x-api-key</code></p>
+          </div>
+          <button class="btn btn-success btn-sm" onclick="testAndConnectOutlOST()">⚡ فحص والاتصال بالسيرفر</button>
+        </div>
+        <div class="grid grid-4">
+          <div class="card"><div class="stat-label">إجمالي الأعضاء</div><div class="stat-val" id="statMembers">0</div></div>
+          <div class="card"><div class="stat-label">القيادة والطاقم</div><div class="stat-val" id="statOnline" style="color:var(--success)">0</div></div>
+          <div class="card"><div class="stat-label">التذاكر المفتوحة</div><div class="stat-val" id="statTickets" style="color:var(--warning)">0</div></div>
+          <div class="card"><div class="stat-label">المحظورين</div><div class="stat-val" id="statBans" style="color:var(--danger)">0</div></div>
+        </div>
+      </section>
+
+      <!-- 2. Members & Punishments -->
+      <section class="section" id="sec-members">
+        <div class="section-head">
+          <div><h1>الأعضاء والعقوبات</h1><p>عرض الصور والرتب وتنفيذ Timeout / Ban مباشرة من البوت</p></div>
+        </div>
+        <div class="card table-wrap">
+          <table>
+            <thead><tr><th>العضو</th><th>ID</th><th>الرتب</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <tbody id="membersTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. Bans -->
+      <section class="section" id="sec-bans">
+        <div class="section-head"><div><h1>قائمة المحظورين</h1><p>فك الحظر يتم فعلياً عبر <code>/api/bans/:id/unban</code></p></div></div>
+        <div class="card table-wrap">
+          <table>
+            <thead><tr><th>المستخدم</th><th>السبب</th><th>ID</th><th>إجراء</th></tr></thead>
+            <tbody id="bansTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. Roles -->
+      <section class="section" id="sec-roles">
+        <div class="section-head">
+          <div>
+            <h1>إدارة الرتب</h1>
+            <p>بحث بالاسم أو ID مع اقتراح أقرب رتبة تلقائياً — الحذف من اللوحة والموقع معطّل</p>
+          </div>
+          <button class="btn" onclick="openRoleModal()">+ رتبة جديدة</button>
+        </div>
+
+        <div class="card" style="padding:14px;">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <input
+              type="text"
+              id="roleSearchInput"
+              placeholder="ابحث باسم الرتبة أو Role ID..."
+              oninput="renderRoles()"
+              style="flex:1;min-width:240px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);outline:none;"
+            />
+            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('roleSearchInput').value='';renderRoles();">مسح البحث</button>
+          </div>
+          <div id="roleMatchBanner" style="margin-top:10px;font-size:12px;color:var(--muted);display:none;"></div>
+        </div>
+
+        <div class="card table-wrap">
+          <table>
+            <thead><tr><th>الرتبة</th><th>الأعضاء</th><th>Role ID</th><th>إجراءات</th></tr></thead>
+            <tbody id="rolesTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5. Tickets -->
+      <section class="section" id="sec-tickets">
+        <div class="section-head">
+          <div><h1>التذاكر والبلاغات</h1><p>إنشاء وإغلاق التذاكر عبر <code>/api/tickets</code></p></div>
+          <button class="btn" onclick="createTicketPrompt()">+ تذكرة جديدة</button>
+        </div>
+        <div class="card table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>العضو</th><th>الموضوع</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <tbody id="ticketsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 6. Welcome (Auto Mode) -->
+      <section class="section" id="sec-welcome">
+        <div class="section-head">
+          <div>
+            <h1>الترحيب التلقائي (Welcome)</h1>
+            <p>أنت تحدد فقط الروم وشكل الرسالة — البوت يعبّئ بيانات العضو الجديد تلقائياً لحظة دخوله</p>
+          </div>
+          <button class="btn" onclick="saveWelcomeCfg()">💾 حفظ إعدادات الترحيب</button>
+        </div>
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="toggle-row"><span>تفعيل نظام الترحيب التلقائي</span><input type="checkbox" id="wEnabled" checked onchange="renderWelcomePreview()"></div>
+            <div class="field"><label>معرّف روم الترحيب (Channel ID)</label><input id="wChannelId" placeholder="1576220339166384158" oninput="renderWelcomePreview()"></div>
+            <div class="field"><label>عنوان الإيمبد</label><input id="wTitle" value="Welcome to OutLost" oninput="renderWelcomePreview()"></div>
+            <div class="field"><label>لون الشريط الجانبي</label><input type="color" id="wColor" value="#3b82f6" oninput="renderWelcomePreview()"></div>
+            <div class="field"><label>رابط بنر OutlOST</label><input id="wBanner" value="https://cdn.discordapp.com/banners/1072516020566249482/0b00d7d0218ba526328ffd6ebb033bb0.webp?size=512" oninput="renderWelcomePreview()"></div>
+          </div>
+          <div class="card">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">معاينة ديسكورد حية (LTR) — روم: <span id="wPrevChannel">#airport</span></div>
+            <div class="discord-preview">
+              <div class="dc-msg-head">
+                <img class="dc-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="">
+                <div><strong>Welcome</strong><span class="dc-bot-tag">APP</span></div>
+              </div>
+              <div><span class="dc-mention">{منشن العضو}</span></div>
+              <div class="dc-embed" id="wEmbedBox">
+                <div class="dc-embed-flex">
+                  <div>
+                    <div style="font-size:12px;color:#b5bac1;margin-bottom:6px;">{اسم العضو الجديد}</div>
+                    <div style="font-weight:800;font-size:16px;color:#fff;margin-bottom:10px;" id="wPrevTitle">Welcome to OutLost</div>
+                    <div style="font-size:13px;line-height:1.7;">
+                      <strong>Member :</strong><br><span class="dc-mention">{منشن العضو تلقائياً}</span><br>
+                      <strong>Create Discord :</strong><br>{تاريخ إنشاء الحساب تلقائياً}<br>
+                      <strong>Members :</strong><br>{العدد الحالي للأعضاء}<br>
+                      <strong>Invited By :</strong><br><span class="dc-mention">{الداعي تلقائياً}</span>
+                    </div>
+                  </div>
+                  <img class="dc-thumb" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="">
+                </div>
+                <img class="dc-banner" id="wPrevBanner" src="https://cdn.discordapp.com/banners/1072516020566249482/0b00d7d0218ba526328ffd6ebb033bb0.webp?size=512" onerror="this.src='https://via.placeholder.com/520x180/0f172a/3b82f6?text=OUTLOST'" alt="">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Staff Applications -->
+      <section class="section" id="sec-applications">
+        <div class="section-head">
+          <div><h1>التقديم على الإدارة (Staff Applications)</h1><p>تحديد روم الإعلان وروم استقبال الإجابات وتعديل الأسئلة</p></div>
+          <button class="btn" onclick="sendAppPanel()">📤 إرسال لوحة التقديم للروم المحدد</button>
+        </div>
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="field"><label>معرّف روم إعلان التقديم (Panel Channel ID)</label><input id="appPanelCh" placeholder="1576220339166384158" oninput="updateAppPreview()"></div>
+            <div class="field"><label>معرّف روم استقبال الطلبات والإجابات (Review/Log Channel ID)</label><input id="appLogCh" placeholder="1576220339166384159" oninput="updateAppPreview()"></div>
+            <div class="field"><label>الرتب المسموح لها بالقبول والرفض (Role IDs)</label><input id="appRoles" placeholder="Owner, Head Admin"></div>
+            <div class="field"><label>إضافة سؤال جديد</label>
+              <div style="display:flex;gap:8px;">
+                <input id="newAppQ" placeholder="مثال: كم ساعة تتواجد يومياً؟">
+                <button class="btn btn-sm" onclick="addAppQuestion()">إضافة</button>
+              </div>
+            </div>
+            <div id="appQuestionsList"></div>
+          </div>
+          <div class="card">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">روم الإعلان: <span id="appPrevPanel">-</span> | روم المراجعة: <span id="appPrevLog">-</span></div>
+            <div class="discord-preview">
+              <div class="dc-msg-head">
+                <img class="dc-avatar" src="https://cdn.discordapp.com/embed/avatars/1.png" alt="">
+                <div><strong>Wicks</strong><span class="dc-bot-tag">✓ APP</span></div>
+              </div>
+              <div class="dc-embed" style="border-left-color:#eab308;text-align:right;direction:rtl;">
+                <div style="font-size:12px;color:#b5bac1;">OutLost Rp</div>
+                <div style="font-weight:800;font-size:16px;color:#fff;margin:6px 0;">📄 فتح التقديم على الإدارة</div>
+                <p style="font-size:13px;line-height:1.7;">يسر إدارة السيرفر الإعلان عن فتح باب التقديم للإدارة.</p>
+                <button class="btn btn-sm" style="margin-top:10px;background:#5865f2;" onclick="openAppModal()">تقديم 📝</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card table-wrap">
+          <table><thead><tr><th>ID</th><th>العضو</th><th>العمر</th><th>الخبرة</th><th>الحالة</th><th>قرار</th></tr></thead><tbody id="appsTbody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- 8. Suggestions -->
+      <section class="section" id="sec-suggestions">
+        <div class="section-head">
+          <div><h1>الاقتراحات (Suggestions)</h1><p>تحويل رسالة العضو تلقائياً إلى Embed وحذف الرسالة الأصلية مع تصويت ✅ / ❌</p></div>
+          <button class="btn" onclick="saveSuggestionsCfg()">💾 حفظ إعدادات الاقتراحات</button>
+        </div>
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="toggle-row"><span>تفعيل نظام الاقتراحات</span><input type="checkbox" id="sEnabled" checked></div>
+            <div class="toggle-row"><span>حذف رسالة العضو الأصلية تلقائياً وتحويلها إلى Embed</span><input type="checkbox" id="sAutoDelete" checked></div>
+            <div class="toggle-row"><span>إضافة إيموجي التصويت (✅ / ❌) تلقائياً</span><input type="checkbox" id="sAutoReact" checked></div>
+            <div class="field"><label>معرّف روم الاقتراحات (Channel ID)</label><input id="sChannelId" placeholder="1576220339166384158"></div>
+            <div class="field"><label>اسم البوت</label><input id="sBotName" value="OL | bot" oninput="renderSugPreview()"></div>
+            <div class="field"><label>رقم الاقتراح التالي</label><input type="number" id="sNextNum" value="15" oninput="renderSugPreview()"></div>
+          </div>
+          <div class="card">
+            <div class="discord-preview">
+              <div class="dc-msg-head">
+                <img class="dc-avatar" src="https://cdn.discordapp.com/embed/avatars/2.png" alt="">
+                <div><strong id="sPrevBot">OL | bot</strong><span class="dc-bot-tag">✓ APP</span></div>
+              </div>
+              <div class="dc-embed" style="text-align:right;direction:rtl;">
+                <div style="font-size:12px;color:#b5bac1;">MiUs</div>
+                <div style="font-weight:800;font-size:16px;color:#fff;margin:6px 0;" id="sPrevTitle">اقتراح #15</div>
+                <div style="font-size:14px;" id="sPrevText">ليه ما تحطون يمديك تسوي روم خاص لك</div>
+              </div>
+              <div>
+                <button class="dc-react-btn" onclick="votePreview('up')">✅ <span id="sPrevUp">4</span></button>
+                <button class="dc-react-btn" onclick="votePreview('down')">❌ <span id="sPrevDown">2</span></button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px;">
+              <input id="sTestInput" placeholder="جرّب كتابة اقتراح هنا..." style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);">
+              <button class="btn btn-sm" onclick="testSuggestion()">إرسال</button>
+            </div>
+          </div>
+        </div>
+        <div class="card table-wrap">
+          <table><thead><tr><th>#</th><th>صاحب الاقتراح</th><th>النص</th><th>التصويت</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="sugsTbody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- 9. Alerts -->
+      <section class="section" id="sec-alerts">
+        <div class="section-head"><div><h1>تنبيهات البثوث وتيك توك (Kick & TikTok)</h1><p>أضف رابط الحساب ومعرّف الروم للإرسال التلقائي</p></div></div>
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="field"><label>المنصة</label>
+              <select id="alPlatform" onchange="updateAlertPreview()">
+                <option value="kick">Kick (بث مباشر)</option>
+                <option value="tiktok">TikTok (فيديو جديد)</option>
+              </select>
+            </div>
+            <div class="field"><label>رابط الحساب (Kick أو TikTok)</label><input id="alUrl" placeholder="https://kick.com/omar21ghj" oninput="updateAlertPreview()"></div>
+            <div class="field"><label>معرّف روم الإرسال (Channel ID)</label><input id="alChannelId" placeholder="1576220339166384158" oninput="updateAlertPreview()"></div>
+            <div class="field"><label>المنشن</label>
+              <select id="alMention" onchange="updateAlertPreview()">
+                <option value="@everyone">@everyone</option><option value="@here">@here</option><option value="">بدون منشن</option>
+              </select>
+            </div>
+            <div class="field"><label>نص الرسالة</label><input id="alMessage" value="حياكم الله" oninput="updateAlertPreview()"></div>
+            <button class="btn" onclick="addAlert()">+ إضافة حساب للمراقبة</button>
+          </div>
+          <div class="card">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">روم الإرسال: <span id="alPrevCh">-</span></div>
+            <div class="discord-preview">
+              <div style="font-size:13px;margin-bottom:6px;">
+                <a href="#" style="color:#00a8fc;text-decoration:none;" id="alPrevLink">https://kick.com/omar21ghj</a>
+                <span class="dc-mention" id="alPrevMention">@everyone</span>
+                <span id="alPrevMsg">حياكم الله</span>
+              </div>
+              <div class="dc-embed" id="alPrevEmbed" style="border-left-color:#53fc18;">
+                <div style="font-size:11px;color:#b5bac1;font-weight:700;" id="alPrevPlat">KICK</div>
+                <div style="font-size:15px;font-weight:700;color:#00a8fc;margin:4px 0;" id="alPrevTitle">omar21ghj Live Stream - Watch Live on KICK</div>
+                <div style="font-size:12px;color:#dbdee1;">إشعار تلقائي عند بدء البث أو نشر مقطع جديد.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card table-wrap">
+          <table><thead><tr><th>المنصة</th><th>الرابط</th><th>الروم</th><th>المنشن</th><th>إجراء</th></tr></thead><tbody id="alertsTbody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- 10. Logs -->
+      <section class="section" id="sec-logs">
+        <div class="section-head"><div><h1>سجل النشاطات (Audit Log)</h1></div></div>
+        <div class="card table-wrap">
+          <table><thead><tr><th>الوقت</th><th>المنفذ</th><th>الإجراء</th></tr></thead><tbody id="logsTbody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- 11. Settings -->
+      <section class="section" id="sec-settings">
+        <div class="section-head"><div><h1>الإعدادات والربط المباشر مع Render</h1></div></div>
+
+        <div class="card">
+          <h3 style="margin-bottom:10px;">إعدادات الربط المباشر (x-api-key)</h3>
+          <div class="field"><label>رابط السيرفر (Render URL)</label><input id="apiBase" placeholder="https://sovereign-bot-wwzo.onrender.com"></div>
+          <div class="field"><label>مفتاح القيادة (API_SECRET / x-api-key)</label><input id="apiToken" type="password" placeholder="••••••••"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn" onclick="saveApiConfig()">💾 حفظ</button>
+            <button class="btn btn-success" onclick="testAndConnectOutlOST()">⚡ فحص واتصال ومزامنة الآن</button>
+            <button class="btn btn-ghost" onclick="clearSavedKey()">مسح المفتاح</button>
+          </div>
+          <p id="connectDiag" style="font-size:12px;color:var(--muted);margin-top:10px;"></p>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:10px;">المظهر (Dark / Light)</h3>
+          <div class="toggle-row">
+            <span>تفعيل الوضع الفاتح (Light Mode)</span>
+            <input type="checkbox" id="themeToggle" onchange="setTheme(this.checked ? 'light' : 'dark')">
+          </div>
+        </div>
+
+        <div class="card" style="border-color:rgba(245,158,11,0.4);">
+          <h3 style="margin-bottom:6px;">تنظيف البيانات</h3>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">لتصفير جميع الجداول المحلية قبل إعادة المزامنة من السيرفر.</p>
+          <button class="btn btn-warning" onclick="clearDemoData()">🧹 مسح البيانات المحلية</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modals -->
+  <div class="modal-backdrop" id="appModal">
+    <div class="modal" style="background:#313338;color:#dbdee1;">
+      <h3 style="margin-bottom:10px;">نموذج التقديم</h3>
+      <div style="background:rgba(245,158,11,0.15);border:1px solid #f59e0b;padding:8px 10px;border-radius:8px;font-size:12px;margin-bottom:12px;">
+        ⚠️ This form will be submitted to OutlOST Staff. Do not share passwords.
+      </div>
+      <div id="appModalFields"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+        <button class="btn btn-ghost" onclick="closeModal('appModal')">إلغاء</button>
+        <button class="btn" style="background:#5865f2;" onclick="closeModal('appModal');showToast('تم إرسال نموذج المعاينة')">Submit</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="roleModal">
+    <div class="modal">
+      <h3 style="margin-bottom:12px;">إضافة رتبة محلية / معاينة</h3>
+      <div class="field"><label>اسم الرتبة</label><input id="roleNameInput" placeholder="مثال: Moderator"></div>
+      <div class="field"><label>Role ID</label><input id="roleIdInput" placeholder="اختياري"></div>
+      <div class="field"><label>اللون</label><input id="roleColorInput" type="color" value="#3b82f6"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn btn-ghost" onclick="closeModal('roleModal')">إلغاء</button>
+        <button class="btn" onclick="saveRole()">حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="announceModal">
+    <div class="modal">
+      <h3 style="margin-bottom:12px;">📢 إرسال إعلان سريع</h3>
+      <div class="field"><label>معرّف الروم (Channel ID)</label><input id="annCh" placeholder="1576220339166384158"></div>
+      <div class="field"><label>العنوان</label><input id="annTitle" placeholder="إعلان هام"></div>
+      <div class="field"><label>نص الإعلان</label><textarea id="annText" placeholder="اكتب الإعلان هنا..."></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn btn-ghost" onclick="closeModal('announceModal')">إلغاء</button>
+        <button class="btn" onclick="sendQuickAnnounce()">إرسال</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="lockModal">
+    <div class="modal" style="max-width:340px;text-align:center;">
+      <h3 style="margin-bottom:8px;">🔒 اللوحة مقفلة</h3>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">أدخل رمز PIN (الافتراضي: 1234)</p>
+      <div class="field"><input id="pinInput" type="password" placeholder="****" style="text-align:center;font-size:18px;letter-spacing:6px;"></div>
+      <button class="btn" style="width:100%;justify-content:center;" onclick="unlockDashboard()">فتح اللوحة</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DEFAULT_RENDER_URL = "https://sovereign-bot-wwzo.onrender.com";
+    const FALLBACK_AVATAR = "https://cdn.discordapp.com/embed/avatars/0.png";
+    const PIN_CODE = "1234";
+    const escapeHTML = (s='') => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+    const state = {
+      stats: { members: 0, online: 0, openTickets: 0, ping: 0 },
+      members: [],
+      bans: [],
+      roles: [],
+      tickets: [],
+      appQuestions: [
+        'اسمك في الحقيقة :',
+        'عمرك؟ (اقل عمر للتقديم 15) :',
+        'هل كنت اداري بسيرفر اخر؟ :',
+        'خبراتك؟ :'
+      ],
+      applications: [],
+      suggestions: [],
+      alerts: [],
+      logs: []
+    };
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      document.body.classList.toggle('light-theme', theme === 'light');
+      localStorage.setItem('outlost_theme', theme);
+      const t = document.getElementById('themeToggle');
+      if (t) t.checked = theme === 'light';
+    }
+    setTheme(localStorage.getItem('outlost_theme') || 'dark');
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('sec-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function lockDashboard() { openModal('lockModal'); }
+    function unlockDashboard() {
+      if (document.getElementById('pinInput').value === PIN_CODE) {
+        document.getElementById('pinInput').value = '';
+        closeModal('lockModal');
+        showToast('تم فتح اللوحة');
+      } else showToast('رمز PIN غير صحيح');
+    }
+
+    function getApiCfg() {
+      const url = (document.getElementById('apiBase')?.value || localStorage.getItem('sv_url') || localStorage.getItem('outlost_api_base') || DEFAULT_RENDER_URL).trim().replace(/\/+$/, '');
+      const key = (document.getElementById('apiToken')?.value || localStorage.getItem('sv_secret') || localStorage.getItem('outlost_api_token') || '').trim();
+      return { url, key };
+    }
+
+    function saveApiConfig() {
+      const { url, key } = getApiCfg();
+      localStorage.setItem('sv_url', url);
+      localStorage.setItem('outlost_api_base', url);
+      if (key) {
+        localStorage.setItem('sv_secret', key);
+        localStorage.setItem('outlost_api_token', key);
+      }
+      showToast('تم حفظ رابط ومفتاح الربط');
+    }
+
+    function clearSavedKey() {
+      localStorage.removeItem('sv_secret');
+      localStorage.removeItem('outlost_api_token');
+      document.getElementById('apiToken').value = '';
+      showToast('تم مسح المفتاح');
+    }
+
+    function setConnStatus(mode, text) {
+      const side = document.getElementById('sidebarStatus');
+      const pill = document.getElementById('headerPing');
+      side.className = mode === 'ok' ? 'ok' : mode === 'err' ? 'err' : '';
+      side.textContent = text;
+      pill.className = 'status-pill' + (mode === 'ok' ? ' ok' : mode === 'err' ? ' err' : '');
+      pill.textContent = text;
+    }
+
+    window.DiscordAPI = {
+      async request(path, method = 'GET', body = null) {
+        if (method === 'DELETE' && path.includes('/api/roles')) {
+          throw new Error('حذف الرتب معطّل من اللوحة والموقع');
+        }
+        const { url, key } = getApiCfg();
+        if (!key) throw new Error('أدخل مفتاح القيادة (API_SECRET) داخل الإعدادات');
+        const res = await fetch(url + path, {
+          method,
+          headers: { 'Content-Type': 'application/json', 'x-api-key': key },
+          body: body ? JSON.stringify(body) : undefined
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        return data;
+      },
+      saveWelcome: (cfg) => window.DiscordAPI.request('/api/welcome', 'POST', cfg).catch(() => null),
+      sendApplicationPanel: (cfg) => window.DiscordAPI.request('/api/applications/panel', 'POST', cfg).catch(() => null),
+      saveSuggestions: (cfg) => window.DiscordAPI.request('/api/suggestions/config', 'POST', cfg).catch(() => null),
+      saveAlert: (cfg) => window.DiscordAPI.request('/api/alerts', 'POST', cfg).catch(() => null)
+    };
+
+    async function testAndConnectOutlOST() {
+      saveApiConfig();
+      const { url, key } = getApiCfg();
+      const diag = document.getElementById('connectDiag');
+      if (!key) {
+        setConnStatus('err', '● أدخل المفتاح');
+        diag.textContent = 'الرجاء إدخال مفتاح القيادة (API_SECRET) ثم الضغط على فحص واتصال.';
+        showToast('أدخل مفتاح القيادة أولاً');
+        return;
+      }
+
+      setConnStatus('', '● جاري الفحص...');
+      diag.textContent = `جاري الاتصال بـ ${url}/health ...`;
+
+      try {
+        const hRes = await fetch(`${url}/health`);
+        const h = await hRes.json().catch(() => ({}));
+        if (!hRes.ok || !h.ok) throw new Error(`فشل /health (HTTP ${hRes.status})`);
+
+        const me = await window.DiscordAPI.request('/api/me');
+        const [ov, dir] = await Promise.all([
+          window.DiscordAPI.request('/api/overview'),
+          window.DiscordAPI.request('/api/directory')
+        ]);
+        const bansRes = await window.DiscordAPI.request('/api/bans').catch(() => ({ bans: [] }));
+        const ticketsRes = await window.DiscordAPI.request('/api/tickets').catch(() => ({ tickets: [] }));
+        const logsRes = await window.DiscordAPI.request('/api/logs').catch(() => ({ panelLogs: [] }));
+
+        state.stats = {
+          members: ov.memberCount ?? 0,
+          online: ov.staffCount ?? 0,
+          openTickets: ov.openTickets ?? 0,
+          ping: 24
+        };
+        state.members = (dir.allMembers || []).map(u => ({
+          id: u.id,
+          name: u.displayName || u.username || u.id,
+          username: u.username || '',
+          avatar: u.avatar || u.avatarUrl || u.displayAvatarURL || '',
+          roles: (u.roles || []).map(r => (typeof r === 'string' ? r : r.name)).filter(Boolean),
+          timeoutUntil: u.timeoutUntil || null
+        }));
+        state.bans = (bansRes.bans || []).map(b => ({
+          id: b.id,
+          user: b.username || b.displayName || b.id,
+          avatar: b.avatar || b.avatarUrl || '',
+          reason: b.reason || '-'
+        }));
+        state.roles = (dir.roles || []).map(r => ({
+          id: r.id,
+          name: r.name,
+          color: r.color && r.color !== '#000000' ? r.color : '#3b82f6',
+          membersCount: r.membersCount ?? r.count ?? '-'
+        }));
+        state.tickets = (ticketsRes.tickets || []).map(t => ({
+          id: t.id,
+          user: t.by || '-',
+          subject: t.subject || '-',
+          status: t.status || 'OPEN'
+        }));
+        state.logs = (logsRes.panelLogs || []).map(l => ({
+          time: String(l.time || '').slice(11, 19),
+          actor: l.actor || 'Panel',
+          action: `${l.action || ''} ${l.details || ''}`.trim()
+        }));
+
+        if (ov.guildName) document.getElementById('brandTitle').textContent = ov.guildName;
+        setConnStatus('ok', `● متصل • ${h.botTag || me.actor || 'Live'}`);
+        diag.textContent = `تم الربط بنجاح (${ov.guildName || 'Server'}) — الأعضاء: ${state.members.length} | الرتب: ${state.roles.length} | المحظورين: ${state.bans.length}`;
+        renderAll();
+        showToast('تم الربط والمزامنة بنجاح');
+      } catch (err) {
+        setConnStatus('err', '● فشل الربط');
+        diag.textContent = `تعذر الربط: ${err.message}`;
+        showToast(`تعذر الربط: ${err.message}`);
+        console.error(err);
+      }
+    }
+
+    function clearDemoData() {
+      if (!confirm('تصفير جميع الجداول المحلية؟')) return;
+      state.stats = { members: 0, online: 0, openTickets: 0, ping: 0 };
+      state.members = []; state.bans = []; state.roles = [];
+      state.tickets = []; state.applications = []; state.suggestions = [];
+      state.alerts = []; state.logs = [];
+      renderAll();
+      showToast('تم التصفير');
+    }
+
+    document.getElementById('apiBase').value = localStorage.getItem('sv_url') || localStorage.getItem('outlost_api_base') || DEFAULT_RENDER_URL;
+    document.getElementById('apiToken').value = localStorage.getItem('sv_secret') || localStorage.getItem('outlost_api_token') || '';
+
+    function renderAll() {
+      document.getElementById('statMembers').textContent = state.stats.members;
+      document.getElementById('statOnline').textContent = state.stats.online;
+      document.getElementById('statTickets').textContent = state.tickets.length;
+      document.getElementById('statBans').textContent = state.bans.length;
+      document.getElementById('bdgMembers').textContent = state.members.length;
+      document.getElementById('bdgBans').textContent = state.bans.length;
+      document.getElementById('bdgRoles').textContent = state.roles.length;
+      document.getElementById('bdgTickets').textContent = state.tickets.length;
+      document.getElementById('bdgApps').textContent = state.applications.length;
+      document.getElementById('bdgSugs').textContent = state.suggestions.length;
+      document.getElementById('bdgAlerts').textContent = state.alerts.length;
+      renderMembers(); renderBans(); renderRoles(); renderTickets();
+      renderAppQuestions(); renderApps(); renderSuggestions(); renderAlerts(); renderLogs();
+      renderWelcomePreview(); updateAppPreview(); renderSugPreview(); updateAlertPreview();
+    }
+
+    function renderMembers() {
+      const q = (document.getElementById('globalSearch').value || '').toLowerCase();
+      const rows = state.members.filter(m =>
+        m.name.toLowerCase().includes(q) ||
+        String(m.username || '').toLowerCase().includes(q) ||
+        String(m.id).includes(q)
+      );
+      document.getElementById('membersTbody').innerHTML = rows.length ? rows.slice(0, 120).map(m => `
+        <tr>
+          <td>
+            <div class="user-cell">
+              <img class="user-avatar" src="${escapeHTML(m.avatar || FALLBACK_AVATAR)}" onerror="this.src='${FALLBACK_AVATAR}'" alt="">
+              <div>
+                <strong>${escapeHTML(m.name)}</strong>
+                ${m.username ? `<div style="font-size:11px;color:var(--muted);">@${escapeHTML(m.username)}</div>` : ''}
+              </div>
+            </div>
+          </td>
+          <td>${escapeHTML(m.id)}</td>
+          <td>${(m.roles || []).slice(0, 5).map(r => `<span class="chip">${escapeHTML(r)}</span>`).join('') || '-'}</td>
+          <td>${m.timeoutUntil ? '<span class="chip" style="color:var(--warning)">تايم أوت</span>' : '<span class="chip" style="color:var(--success)">نشط</span>'}</td>
+          <td>
+            <button class="btn btn-warning btn-sm" onclick="timeoutMember('${m.id}', 10)">10د</button>
+            <button class="btn btn-danger btn-sm" onclick="banMember('${m.id}')">Ban</button>
+          </td>
+        </tr>`).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--muted)">بانتظار المزامنة من السيرفر</td></tr>`;
+    }
+
+    async function timeoutMember(id, minutes) {
+      try {
+        await window.DiscordAPI.request(`/api/members/${id}/timeout`, 'POST', { minutes, reason: 'من لوحة OutlOST' });
+        showToast('تم تنفيذ التايم أوت');
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function banMember(id) {
+      if (!confirm('تأكيد حظر العضو؟')) return;
+      try {
+        await window.DiscordAPI.request(`/api/members/${id}/ban`, 'POST', { reason: 'من لوحة OutlOST' });
+        state.members = state.members.filter(x => x.id !== id);
+        renderAll(); showToast('تم الحظر');
+      } catch (e) { showToast(e.message); }
+    }
+
+    function renderBans() {
+      document.getElementById('bansTbody').innerHTML = state.bans.length ? state.bans.map(b => `
+        <tr>
+          <td>
+            <div class="user-cell">
+              <img class="user-avatar" src="${escapeHTML(b.avatar || FALLBACK_AVATAR)}" onerror="this.src='${FALLBACK_AVATAR}'" alt="">
+              <strong>${escapeHTML(b.user)}</strong>
+            </div>
+          </td>
+          <td>${escapeHTML(b.reason)}</td>
+          <td>${escapeHTML(b.id)}</td>
+          <td><button class="btn btn-success btn-sm" onclick="unban('${b.id}')">فك الحظر</button></td>
+        </tr>`).join('') : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا يوجد محظورين</td></tr>`;
+    }
+
+    async function unban(id) {
+      try {
+        await window.DiscordAPI.request(`/api/bans/${id}/unban`, 'POST', { reason: 'فك حظر من اللوحة' });
+        state.bans = state.bans.filter(x => x.id !== id);
+        renderAll(); showToast('تم فك الحظر');
+      } catch (e) { showToast(e.message); }
+    }
+
+    function similarityScore(query, target) {
+      const q = String(query || '').trim().toLowerCase();
+      const t = String(target || '').trim().toLowerCase();
+      if (!q || !t) return 0;
+      if (t === q) return 1000;
+      if (t.startsWith(q)) return 850 - (t.length - q.length);
+      if (t.includes(q)) return 700 - (t.length - q.length);
+
+      const m = q.length, n = t.length;
+      const dp = Array.from({ length: m + 1 }, (_, i) => [i]);
+      for (let j = 1; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = q[i - 1] === t[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return Math.max(0, 500 - dp[m][n] * 45);
+    }
+
+    function deleteRole() {
+      showToast('حذف الرتب معطّل من اللوحة والموقع');
+      return false;
+    }
+
+    function renderRoles() {
+      const q = (document.getElementById('roleSearchInput')?.value || '').trim().toLowerCase();
+      const banner = document.getElementById('roleMatchBanner');
+      const tbody = document.getElementById('rolesTbody');
+
+      if (!state.roles.length) {
+        if (banner) banner.style.display = 'none';
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted)">لا توجد رتب</td></tr>`;
+        return;
+      }
+
+      let rows = state.roles.map(r => ({ ...r, _score: 0, _closest: false }));
+
+      if (q) {
+        const exactOrSub = rows.filter(r =>
+          String(r.name || '').toLowerCase().includes(q) ||
+          String(r.id || '').toLowerCase().includes(q)
+        );
+
+        if (exactOrSub.length) {
+          rows = exactOrSub;
+          if (banner) banner.style.display = 'none';
+        } else {
+          rows = rows
+            .map(r => ({ ...r, _score: Math.max(similarityScore(q, r.name), similarityScore(q, r.id)) }))
+            .sort((a, b) => b._score - a._score);
+
+          const best = rows[0];
+          rows = rows.slice(0, 5).map((r, idx) => ({ ...r, _closest: idx === 0 && best._score > 0 }));
+
+          if (banner) {
+            banner.style.display = 'block';
+            banner.innerHTML = `لم يتم العثور على تطابق مباشر لـ "<strong>${escapeHTML(q)}</strong>" — الأقرب: <span class="chip" style="color:var(--accent)">${escapeHTML(best.name)}</span>`;
+          }
+        }
+      } else if (banner) {
+        banner.style.display = 'none';
+      }
+
+      tbody.innerHTML = rows.map(r => `
+        <tr style="${r._closest ? 'background:rgba(59,130,246,0.09);' : ''}">
+          <td>
+            <span class="role-dot" style="background:${escapeHTML(r.color || '#3b82f6')}"></span>
+            <strong>${escapeHTML(r.name)}</strong>
+            ${r._closest ? '<span class="chip" style="color:var(--warning);margin-right:6px;">الأقرب</span>' : ''}
+          </td>
+          <td>${escapeHTML(r.membersCount ?? '-')}</td>
+          <td>${escapeHTML(r.id)}</td>
+          <td><button class="btn btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('${escapeHTML(r.id)}');showToast('تم نسخ ID')">نسخ ID</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function openRoleModal() { openModal('roleModal'); }
+    function saveRole() {
+      const name = document.getElementById('roleNameInput').value.trim();
+      const id = document.getElementById('roleIdInput').value.trim() || ('local-' + Date.now());
+      const color = document.getElementById('roleColorInput').value || '#3b82f6';
+      if (!name) return;
+      state.roles.push({ id, name, color, membersCount: 0 });
+      closeModal('roleModal'); renderAll();
+    }
+
+    function renderTickets() {
+      document.getElementById('ticketsTbody').innerHTML = state.tickets.length ? state.tickets.map(t => `
+        <tr>
+          <td>${escapeHTML(t.id)}</td><td>${escapeHTML(t.user)}</td><td>${escapeHTML(t.subject)}</td><td>${escapeHTML(t.status)}</td>
+          <td><button class="btn btn-warning btn-sm" onclick="closeTicket('${t.id}')">إغلاق</button></td>
+        </tr>`).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--muted)">لا توجد تذاكر</td></tr>`;
+    }
+
+    async function createTicketPrompt() {
+      const subject = prompt('موضوع التذكرة:');
+      if (!subject) return;
+      try {
+        await window.DiscordAPI.request('/api/tickets', 'POST', { subject, by: 'Admin' });
+        showToast('تم فتح التذكرة'); testAndConnectOutlOST();
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function closeTicket(id) {
+      try {
+        await window.DiscordAPI.request(`/api/tickets/${id}/update`, 'POST', { status: 'CLOSED' });
+        const t = state.tickets.find(x => x.id === id);
+        if (t) t.status = 'CLOSED';
+        renderTickets(); showToast('تم إغلاق التذكرة');
+      } catch (e) { showToast(e.message); }
+    }
+
+    function renderWelcomePreview() {
+      document.getElementById('wPrevChannel').textContent = document.getElementById('wChannelId').value || '#airport';
+      document.getElementById('wPrevTitle').textContent = document.getElementById('wTitle').value || 'Welcome to OutLost';
+      document.getElementById('wEmbedBox').style.borderLeftColor = document.getElementById('wColor').value;
+      document.getElementById('wPrevBanner').src = document.getElementById('wBanner').value;
+    }
+    function saveWelcomeCfg() {
+      const cfg = {
+        enabled: document.getElementById('wEnabled').checked,
+        channelId: document.getElementById('wChannelId').value.trim(),
+        title: document.getElementById('wTitle').value.trim(),
+        color: document.getElementById('wColor').value,
+        bannerUrl: document.getElementById('wBanner').value.trim()
+      };
+      localStorage.setItem('outlost_welcome_cfg', JSON.stringify(cfg));
+      window.DiscordAPI.saveWelcome(cfg);
+      showToast('تم حفظ إعدادات الترحيب');
+    }
+
+    function renderAppQuestions() {
+      document.getElementById('appQuestionsList').innerHTML = state.appQuestions.map((q, i) => `
+        <div class="toggle-row"><span>${i+1}. ${escapeHTML(q)}</span>
+        <button class="btn btn-danger btn-sm" onclick="removeAppQ(${i})">حذف</button></div>`).join('');
+    }
+    function addAppQuestion() {
+      const val = document.getElementById('newAppQ').value.trim();
+      if (!val) return;
+      state.appQuestions.push(val); document.getElementById('newAppQ').value = '';
+      renderAppQuestions();
+    }
+    function removeAppQ(i) { state.appQuestions.splice(i,1); renderAppQuestions(); }
+    function updateAppPreview() {
+      document.getElementById('appPrevPanel').textContent = document.getElementById('appPanelCh').value || '-';
+      document.getElementById('appPrevLog').textContent = document.getElementById('appLogCh').value || '-';
+    }
+    function openAppModal() {
+      document.getElementById('appModalFields').innerHTML = state.appQuestions.map(q =>
+        `<div class="field"><label style="color:#dbdee1">${escapeHTML(q)} *</label><input style="background:#1e1f22;color:#fff;border-color:#3f4147"></div>`).join('');
+      openModal('appModal');
+    }
+    function sendAppPanel() {
+      window.DiscordAPI.sendApplicationPanel({
+        panelChannelId: document.getElementById('appPanelCh').value.trim(),
+        logChannelId: document.getElementById('appLogCh').value.trim(),
+        roles: document.getElementById('appRoles').value.trim(),
+        questions: state.appQuestions
+      });
+      showToast('تم إرسال إعدادات لوحة التقديم');
+    }
+    function renderApps() {
+      document.getElementById('appsTbody').innerHTML = state.applications.length ? state.applications.map(a => `
+        <tr><td>${escapeHTML(a.id)}</td><td>${escapeHTML(a.user)}</td><td>${escapeHTML(a.age)}</td><td>${escapeHTML(a.experience)}</td><td>${escapeHTML(a.status)}</td><td>-</td></tr>`).join('')
+        : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">لا توجد طلبات</td></tr>`;
+    }
+
+    function renderSugPreview() {
+      document.getElementById('sPrevBot').textContent = document.getElementById('sBotName').value || 'OL | bot';
+      document.getElementById('sPrevTitle').textContent = 'اقتراح #' + (document.getElementById('sNextNum').value || 15);
+    }
+    function votePreview(dir) {
+      const el = document.getElementById(dir === 'up' ? 'sPrevUp' : 'sPrevDown');
+      el.textContent = Number(el.textContent) + 1;
+    }
+    function testSuggestion() {
+      const txt = document.getElementById('sTestInput').value.trim();
+      if (!txt) return;
+      const num = Number(document.getElementById('sNextNum').value || 15);
+      state.suggestions.unshift({ id: num, author: 'أنت', text: txt, up: 0, down: 0, status: 'voting' });
+      document.getElementById('sPrevTitle').textContent = 'اقتراح #' + num;
+      document.getElementById('sPrevText').textContent = txt;
+      document.getElementById('sNextNum').value = num + 1;
+      document.getElementById('sTestInput').value = '';
+      renderAll(); showToast('تم تحويل الاقتراح إلى Embed وحذف النص الأصلي (محاكاة)');
+    }
+    function saveSuggestionsCfg() {
+      window.DiscordAPI.saveSuggestions({
+        enabled: document.getElementById('sEnabled').checked,
+        autoDelete: document.getElementById('sAutoDelete').checked,
+        autoReact: document.getElementById('sAutoReact').checked,
+        channelId: document.getElementById('sChannelId').value.trim(),
+        botName: document.getElementById('sBotName').value.trim(),
+        nextNum: Number(document.getElementById('sNextNum').value || 1)
+      });
+      showToast('تم حفظ إعدادات الاقتراحات');
+    }
+    function renderSuggestions() {
+      document.getElementById('sugsTbody').innerHTML = state.suggestions.length ? state.suggestions.map(s => `
+        <tr><td>#${s.id}</td><td>${escapeHTML(s.author)}</td><td>${escapeHTML(s.text)}</td><td>✅ ${s.up} / ❌ ${s.down}</td><td>${escapeHTML(s.status)}</td><td>-</td></tr>`).join('')
+        : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">لا توجد اقتراحات</td></tr>`;
+    }
+
+    function updateAlertPreview() {
+      const p = document.getElementById('alPlatform').value;
+      const url = document.getElementById('alUrl').value.trim() || (p === 'kick' ? 'https://kick.com/omar21ghj' : 'https://www.tiktok.com/@outlost.rp');
+      document.getElementById('alPrevCh').textContent = document.getElementById('alChannelId').value.trim() || '-';
+      document.getElementById('alPrevLink').textContent = url;
+      document.getElementById('alPrevMention').textContent = document.getElementById('alMention').value;
+      document.getElementById('alPrevMention').style.display = document.getElementById('alMention').value ? 'inline' : 'none';
+      document.getElementById('alPrevMsg').textContent = document.getElementById('alMessage').value;
+      document.getElementById('alPrevPlat').textContent = p === 'kick' ? 'KICK' : 'TIKTOK';
+      document.getElementById('alPrevEmbed').style.borderLeftColor = p === 'kick' ? '#53fc18' : '#fe2c55';
+    }
+    function addAlert() {
+      const url = document.getElementById('alUrl').value.trim();
+      const channelId = document.getElementById('alChannelId').value.trim();
+      if (!url || !channelId) return showToast('أدخل رابط الحساب ومعرّف الروم');
+      const item = { id: 'al-' + Date.now(), platform: document.getElementById('alPlatform').value, url, channelId, mention: document.getElementById('alMention').value };
+      state.alerts.unshift(item);
+      window.DiscordAPI.saveAlert(item);
+      renderAll(); showToast('تمت الإضافة');
+    }
+    function renderAlerts() {
+      document.getElementById('alertsTbody').innerHTML = state.alerts.length ? state.alerts.map(a => `
+        <tr><td>${a.platform.toUpperCase()}</td><td style="direction:ltr">${escapeHTML(a.url)}</td><td>${escapeHTML(a.channelId)}</td><td>${escapeHTML(a.mention || '-')}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="state.alerts=state.alerts.filter(x=>x.id!=='${a.id}');renderAll();">حذف</button></td></tr>`).join('')
+        : `<tr><td colspan="5" style="text-align:center;color:var(--muted)">لا توجد تنبيهات</td></tr>`;
+    }
+
+    function renderLogs() {
+      document.getElementById('logsTbody').innerHTML = state.logs.length ? state.logs.map(l => `
+        <tr><td>${escapeHTML(l.time)}</td><td>${escapeHTML(l.actor)}</td><td>${escapeHTML(l.action)}</td></tr>`).join('')
+        : `<tr><td colspan="3" style="text-align:center;color:var(--muted)">السجل فارغ</td></tr>`;
+    }
+
+    function openAnnounceModal() { openModal('announceModal'); }
+    async function sendQuickAnnounce() {
+      const channelId = document.getElementById('annCh').value.trim();
+      const title = document.getElementById('annTitle').value.trim();
+      const description = document.getElementById('annText').value.trim();
+      if (!description) return;
+      try {
+        await window.DiscordAPI.request('/api/announce', 'POST', { channelId, title, description, color: '#3b82f6' });
+        closeModal('announceModal'); showToast('تم إرسال الإعلان');
+      } catch (e) { showToast(e.message); }
+    }
+
+    renderAll();
+    if (localStorage.getItem('sv_secret') || localStorage.getItem('outlost_api_token')) {
+      testAndConnectOutlOST();
+    }
+  </script>
+</body>
+</html>
